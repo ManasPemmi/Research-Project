@@ -1,0 +1,61 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: utensil_pg
+    environment:
+      POSTGRES_USER: utensil
+      POSTGRES_PASSWORD: utensil
+      POSTGRES_DB: utensil_db
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    container_name: utensil_redis
+    ports:
+      - "6379:6379"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: utensil_backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://utensil:utensil@postgres:5432/utensil_db
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: http://localhost:3000
+      MLSERVICE_URL: http://mlservice:8001
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "8000:8000"
+
+  mlservice:
+    build:
+      context: ./mlservice
+      dockerfile: Dockerfile
+    container_name: utensil_mlservice
+    ports:
+      - "8001:8001"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: utensil_frontend
+    environment:
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:8000
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+
